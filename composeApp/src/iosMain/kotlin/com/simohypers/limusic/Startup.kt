@@ -43,6 +43,8 @@ fun startLimusic() {
     // Offline, back online, Wi-Fi or cellular: retries, cover reloads and Wi-Fi only downloads read it.
     watchConnectivity()
     configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
+    // Coil's singleton with a fixed memory cache, emptied on a memory warning and in the background.
+    installImageLoader()
     // A restore staged by the last run is swapped in (or one it didn't finish rolled back) before anything opens.
     RestoreLaunch.beforeKoin()
     startKoin {
