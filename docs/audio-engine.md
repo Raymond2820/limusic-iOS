@@ -271,7 +271,7 @@ What can be tuned if P1 misses: `preferredIOBufferDuration` (larger buffers mean
 | R5 | Configuration changes (AirPods in/out, CarPlay later, sample-rate changes) stop the engine silently | Handled in 7.6, checked by hand on the device |
 | R6 | Data use or googlevideo throttling of progressive fetch differs from AVPlayer's | Same Range requests as downloads (5.4), bytes logged (P8) |
 | R7 | The EQ response differs from Android's RBJ curve | 7.9: offline-render test against the RBJ formula, ±0.5 dB at the 10 centres and ±1 dB between them. Closed in 7.9a (`EqualizerTest`): within 0.01 dB once the bandwidth is set per band |
-| R8 | Two players' worth of playlist logic drift apart | `EngineQueue` is a copy for now; if Advanced becomes the default, a later task can make AvPlayerAdapter use it |
+| R8 | Two players' worth of playlist logic drift apart | `EngineQueue` is a copy. Audit 10.0 (2026-12-25): still identical; both files are iOS-only, so an upstream merge can't make them drift, and merging them would edit the frozen Standard fallback. Left as is |
 | R9 | Kotlin/Native and AVFAudio interop gaps (`scheduleSegment` with callback type, `AVAudioTime`) | 7.1 uses each API once |
 
 ## Fallback switch
