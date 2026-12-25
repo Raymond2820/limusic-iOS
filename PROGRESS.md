@@ -5,7 +5,7 @@ Keep it short: when a task is done, move it and its full notes to `docs/ios-hist
 
 ## Current state
 
-- Phase: 10 (audit, branch `audit`): 10.0 done (`docs/audit.md`), 10.1–10.8 proposed. 0–5 done; 7 (audio engine, branch `audio-engine`) done (7.13 skipped); 7.15c made Advanced the default. `audio-engine` fast-forwarded into `ios-port` and pushed (2026-12-23). 6 (native look) abandoned. 8 (import, backup, restore; branch `import-backup`) designed (`docs/import-backup.md`); 8.1 pickers, 8.2 zip, 8.3 Spotify import, 8.4 backup, 8.5a restore check-and-stage, 8.5b restore apply-at-launch, 8.6 old/bad backups end to end and 8.7 Android round trip (emulator ↔ simulator) 8.8 swipe-back check and 8.9 on the iPhone (Release, by hand) done: phase 8 done and in `ios-port`. 9 (polish, branch `ios-polish`): 9.1–9.5 done (9.4b/9.4c confirmed by the user on the iPhone): phase 9 done, in `ios-port` and pushed; Release .ipa `Limusic-v9.ipa`, tag `stable-7` (53970d90).
+- Phase: 10 (audit, branch `audit`): 10.0 done (`docs/audit.md`), 10.1 done (crash hook), 10.2a–10.8 proposed. 0–5 done; 7 (audio engine, branch `audio-engine`) done (7.13 skipped); 7.15c made Advanced the default. `audio-engine` fast-forwarded into `ios-port` and pushed (2026-12-23). 6 (native look) abandoned. 8 (import, backup, restore; branch `import-backup`) designed (`docs/import-backup.md`); 8.1 pickers, 8.2 zip, 8.3 Spotify import, 8.4 backup, 8.5a restore check-and-stage, 8.5b restore apply-at-launch, 8.6 old/bad backups end to end and 8.7 Android round trip (emulator ↔ simulator) 8.8 swipe-back check and 8.9 on the iPhone (Release, by hand) done: phase 8 done and in `ios-port`. 9 (polish, branch `ios-polish`): 9.1–9.5 done (9.4b/9.4c confirmed by the user on the iPhone): phase 9 done, in `ios-port` and pushed; Release .ipa `Limusic-v9.ipa`, tag `stable-7` (53970d90).
 - Advanced engine: plays downloads, cache and streams (HLS/live through `StreamDeck`), with gapless, EQ/AutoEq, speed and pitch, crossfade and normalization. Chosen in Settings > Playback > Audio engine (next launch) or by `LIMUSIC_ENGINE`. Advanced is the default since 7.15c (no stored value means Advanced); Standard stays selectable, and two failed starts in a row go back to it.
 - Targets on the iPhone (Release): P1–P5 and P7–P9 met; numbers in `docs/audio-engine.md` (Measurements). P6 (start delay) on the finished engine: audit 10.0, `docs/audit.md`.
 - Not yet checked on the iPhone on Advanced: a live broadcast, wired headphones out, a call in 7.15b (one worked in 7.6b).
@@ -15,7 +15,7 @@ Keep it short: when a task is done, move it and its full notes to `docs/ios-hist
 
 ## Next up
 
-Phase 10's tasks are all proposed (`docs/audit.md`): the user picks which to do. Suggested order: 10.1, 10.2a, 10.3, 10.4.
+Phase 10's tasks are all proposed (`docs/audit.md`): the user picks which to do. Suggested order: 10.2a, 10.3, 10.4.
 
 ## Tasks
 
@@ -74,8 +74,7 @@ Asked 2026-12-24 (user): small iOS-only fixes; Android unchanged. Checks as phas
 Audit 10.0 done 2026-12-25 (docs only): findings, measurements and evidence in `docs/audit.md`. Every task below is **proposed**: the user picks which to do; an unpicked one is marked dropped. Checks for any task that touches code: the module's `compileKotlinIosSimulatorArm64`, `:androidApp:assembleDebug`, host tests of touched modules, and the Player, Queue, Engine session and Engine gapless self-tests on the simulator.
 
 - [x] 10.0 Audit (docs only): `docs/audit.md`, stale notes corrected. **Done 2026-12-25.**
-- [ ] 10.1 **proposed** Log uncaught Kotlin exceptions: `setUnhandledExceptionHook` in Startup.kt writes `E/App: Uncaught` with the stack trace to app.log synchronously, then ends the app as now; add a `LIMUSIC_SELFTEST_CRASH` self-test.
-  Done when: after the crash self-test, the next launch's app.log holds the `Uncaught` line with its stack, and the self-tests above pass.
+- [x] 10.1 Uncaught Kotlin exceptions in app.log and error.log (composeApp iosMain `CrashLog.kt`, `LIMUSIC_SELFTEST_CRASH=1|block`). **Done 2026-12-25**; notes in `docs/ios-history.md` (Phase 10).
 - [ ] 10.2a **proposed** Memory diagnosis on the iPhone (Release, user at the phone): VM Tracker + Allocations over a fresh launch, 60 s on a long playlist, a second playlist, then lock. Split the 244 → 540–640 MB footprint into GPU (IOSurface/IOAccelerator), malloc (decoded images) and the K/N heap; then Allocations generations per song over 20 min of locked playback (it grew 643 → 705 MB in an hour); no code change.
   Done when: audit.md says where the extra ~400 MB lives, and 10.2b's fix is named (or 10.2b is dropped with the reason).
 - [ ] 10.2b **proposed** Memory fix from 10.2a (iOS only): e.g. an iOS Coil `SingletonImageLoader` factory with a fixed memory cap, cleared on a memory warning and on entering the background.
@@ -157,6 +156,7 @@ In `docs/ios-notes.md` (how each part works, build/test/self-test commands) and 
 
 ## Log (last 10)
 
+2026-12-25  10.1  uncaught Kotlin exceptions written to app.log/error.log with stack, app still aborts; crash self-test (coroutine, GCD block) + Player/Queue/Engine session/gapless PASS
 2026-12-25  10.0  audit (docs only): docs/audit.md; P6 737/1224 ms, launch 0.2 s, memory 244→640 MB +1 MB/min locked, no crash hook, signed URLs in logs; 10.1–10.8 proposed
 2026-12-24  sync  upstream 1.2.0 merged (block artists, hide AI music, l10n); DB still 34; iOS compile, host + iOS tests, Player/Queue/Engine session/Engine gapless/Backup self-tests PASS
 2026-12-24  9.4c  by hand: drag ticks feel right (user); phase 9 done, ios-port pushed, stable-7
@@ -166,4 +166,3 @@ In `docs/ios-notes.md` (how each part works, build/test/self-test commands) and 
 2026-12-24  8.8  swipe-back: edge swipe pops the NavHost (page → back, tab → Home, Home stays); PlatformBackHandler still no-op (search panel skipped); BackGestureUITests 2/2
 2026-12-24  8.7  Android round trip: emulator backup (seeded, signed out) restored in the simulator, iOS backup on Android; rows + typed settings match both ways; RoundTripSelfTest 1/2/3 PASS
 2026-12-24  8.6  old/bad backups: v30 fixture migrated + applied, damaged/newer refused (live files unchanged, UI test), web view keeps its own account; self-test 1/2/3 PASS
-2026-12-24  8.5b  restore applied at launch: RestoreAtLaunch (swap before Koin, applied.json, rollback, confirm); self-tests 1/2 and crash/3 PASS; iosTest 102/102

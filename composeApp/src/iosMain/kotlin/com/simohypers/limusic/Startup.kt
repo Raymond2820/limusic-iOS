@@ -37,6 +37,8 @@ fun startLimusic() {
     val isDebug = kotlin.native.Platform.isDebugBinary
 
     Logger.enableFileLogging("${appSupportDir()}/logs")
+    // An uncaught exception reaches app.log before the app ends.
+    installCrashLog()
     Logger.i("App", "started $versionName${if (isDebug) " (debug build)" else ""} on iOS")
     // Offline, back online, Wi-Fi or cellular: retries, cover reloads and Wi-Fi only downloads read it.
     watchConnectivity()
@@ -97,6 +99,7 @@ fun startLimusic() {
     maybeSelfTestRestore()
     maybeSelfTestOldBackup()
     maybeSelfTestRoundTrip()
+    maybeSelfTestCrash()
 }
 
 @OptIn(DelicateCoroutinesApi::class)

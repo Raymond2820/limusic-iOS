@@ -55,6 +55,8 @@ Each is one session (10.2 is two), listed in PROGRESS.md as tasks 10.1–10.8, a
 
 ### 1. Log uncaught Kotlin exceptions to app.log (iOS only) — task 10.1
 
+**Done 2026-12-25** (`CrashLog.kt`; both a coroutine crash and one through interop reach app.log).
+
 - **Evidence:** `Limusic-2026-12-22-231203.ips` on the phone: `EXC_CRASH (SIGABRT)`, `terminateWithUnhandledException` from `kfun:androidx.compose.ui.window.SurfaceMetalRedrawer.draw` under `ComposeContainerView drawRect:`. The app.log copied the next day ends at 04:10:49 UTC and restarts at 04:12:06 with `started`, nothing in between. `grep -rn setUnhandledExceptionHook` finds nothing in the iOS code. 7.15b and 8.9 counted "no `Uncaught` in app.log" as a pass.
 - **Change:** in `Startup.kt`, `setUnhandledExceptionHook { Logger.e("App", "Uncaught", it); <flush>; terminateWithUnhandledException(it) }`. Kermit's file writer is asynchronous, so the hook has to write the line synchronously (a direct append to app.log) before the process ends.
 - **Value:** crashes become visible in every by-hand check from now on, with the exception text that the `.ips` lacks (that text is what a Compose bug report needs).
