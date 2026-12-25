@@ -5,7 +5,7 @@ Keep it short: when a task is done, move it and its full notes to `docs/ios-hist
 
 ## Current state
 
-- Phase: 10 (audit, branch `audit`): 10.0 done (`docs/audit.md`), 10.1 done (crash hook), 10.2a done (memory: Skia GPU cache + Coil covers), 10.3 dropped (exports already redact), 10.2b1 done (Coil 64 MB cap, in code), 10.2b2 (on the iPhone) next, 10.2c, 10.4–10.9 proposed. 0–5 done; 7 (audio engine, branch `audio-engine`) done (7.13 skipped); 7.15c made Advanced the default. `audio-engine` fast-forwarded into `ios-port` and pushed (2026-12-23). 6 (native look) abandoned. 8 (import, backup, restore; branch `import-backup`) designed (`docs/import-backup.md`); 8.1 pickers, 8.2 zip, 8.3 Spotify import, 8.4 backup, 8.5a restore check-and-stage, 8.5b restore apply-at-launch, 8.6 old/bad backups end to end and 8.7 Android round trip (emulator ↔ simulator) 8.8 swipe-back check and 8.9 on the iPhone (Release, by hand) done: phase 8 done and in `ios-port`. 9 (polish, branch `ios-polish`): 9.1–9.5 done (9.4b/9.4c confirmed by the user on the iPhone): phase 9 done, in `ios-port` and pushed; Release .ipa `Limusic-v9.ipa`, tag `stable-7` (53970d90).
+- Phase: 10 (audit, branch `audit`): 10.0 done (`docs/audit.md`), 10.1 done (crash hook), 10.2a done (memory: Skia GPU cache + Coil covers), 10.3 dropped (exports already redact), 10.2b1 done (Coil 64 MB cap), 10.2b2 done (on the iPhone: cap works, targets not met; 10.2b3 proposed), 10.2b3, 10.2c, 10.4–10.9 proposed. 0–5 done; 7 (audio engine, branch `audio-engine`) done (7.13 skipped); 7.15c made Advanced the default. `audio-engine` fast-forwarded into `ios-port` and pushed (2026-12-23). 6 (native look) abandoned. 8 (import, backup, restore; branch `import-backup`) designed (`docs/import-backup.md`); 8.1 pickers, 8.2 zip, 8.3 Spotify import, 8.4 backup, 8.5a restore check-and-stage, 8.5b restore apply-at-launch, 8.6 old/bad backups end to end and 8.7 Android round trip (emulator ↔ simulator) 8.8 swipe-back check and 8.9 on the iPhone (Release, by hand) done: phase 8 done and in `ios-port`. 9 (polish, branch `ios-polish`): 9.1–9.5 done (9.4b/9.4c confirmed by the user on the iPhone): phase 9 done, in `ios-port` and pushed; Release .ipa `Limusic-v9.ipa`, tag `stable-7` (53970d90).
 - Advanced engine: plays downloads, cache and streams (HLS/live through `StreamDeck`), with gapless, EQ/AutoEq, speed and pitch, crossfade and normalization. Chosen in Settings > Playback > Audio engine (next launch) or by `LIMUSIC_ENGINE`. Advanced is the default since 7.15c (no stored value means Advanced); Standard stays selectable, and two failed starts in a row go back to it.
 - Targets on the iPhone (Release): P1–P5 and P7–P9 met; numbers in `docs/audio-engine.md` (Measurements). P6 (start delay) on the finished engine: audit 10.0, `docs/audit.md`.
 - Not yet checked on the iPhone on Advanced: a live broadcast, wired headphones out, a call in 7.15b (one worked in 7.6b).
@@ -15,7 +15,7 @@ Keep it short: when a task is done, move it and its full notes to `docs/ios-hist
 
 ## Next up
 
-Phase 10's tasks are all proposed (`docs/audit.md`): the user picks which to do. Suggested order: 10.2b2 (iPhone check of 10.2b1), 10.4, then 10.2c (experiment).
+Phase 10's tasks are all proposed (`docs/audit.md`): the user picks which to do. Suggested order: 10.2c (experiment: the GPU share is now the larger one), 10.2b3, 10.4.
 
 ## Tasks
 
@@ -78,8 +78,9 @@ Audit 10.0 done 2026-12-25 (docs only): findings, measurements and evidence in `
 - [x] 10.2a Memory diagnosis on the iPhone (Release, user at the phone). **Done 2026-12-25**: Skia's GPU cache (Compose never trims it, 256 MB budget: 248 MB after 60 s of covers) + decoded covers in Coil's memory cache (~100 MB malloc, 144 KiB each) + K/N heap +62; locked creep ~1 MB/min with no single owner (QuickJS start-up 17 MB one-time). Results in `docs/audit.md` (section 2), notes in `docs/ios-history.md` (Phase 10).
 - 10.2b Coil memory cap (iOS only), split 2026-12-25 (the numbers need the phone):
   - [x] 10.2b1 composeApp iosMain `ImageMemory.kt`: `installImageLoader()` in `startLimusic` sets Coil's singleton with a 64 MB `MemoryCache` (disk cache and Ktor fetcher stay Coil's defaults), cleared on a memory warning and on entering the background (`I/ImageMemory: <reason>: cleared N KiB` in app.log). Checks pass; simulator background clear seen (15.6 MB). **Done in code 2026-12-25.**
-  - [ ] 10.2b2 On the iPhone (Release, the user at the phone), the 10.2a protocol (`scripts/vm-by-type.py`).
-    Done when: Malloc Small at C is ≤ ~60 MB (from 132) and the footprint ~80–100 MB below 588, Malloc Small drops after locking (app.log shows `background: cleared`), and covers don't visibly reload when scrolling back.
+  - [x] 10.2b2 On the iPhone (Release, the user at the phone), the 10.2a protocol (`scripts/vm-by-type.py`). **Done 2026-12-25, partly met**: footprint 246 → 506 → 554 → 526 MB, Malloc Small at C 104 (target ≤ ~60, wrong for a 64 MB cap: a full cache is 64 on top of start-up's 25); app.log `background: cleared 65072 KiB`, Malloc Small 104 → 70 after locking; no covers reloaded. Not mapped (GPU) 270 at C. Results in `docs/audit.md` (10.2b2 result), notes in `docs/ios-history.md` (Phase 10).
+  - [ ] 10.2b3 **proposed** (iOS only, composeApp iosMain `ImageMemory.kt`) After the background clear, call `malloc_zone_pressure_relief(null, 0)` so freed pages go back at once; optionally the cap to 32 MB.
+    Done when: on the iPhone (10.2a protocol) Malloc Small after locking is ≤ ~40 MB (from 70), covers don't visibly reload, and the self-tests pass; with 32 MB, Malloc Small at C ≤ ~75.
 - [ ] 10.2c **proposed** (experiment) Skia GPU cache (iOS only): reach Compose's `DirectContext` (private in `SurfaceMetalRedrawer`) to set `setResourceCacheLimit` (~96 MB) and `purgeUnlockedResources` on a memory warning and on entering the background. Only through Compose internals, so fragile across updates; else drop it and leave it to Suggest upstream 14.
   Done when: `scripts/metal-by-source.py` on a `--launch` Game Memory scroll stays ≤ ~150 MB Metal (from 290), the not-mapped share drops after locking, scrolling stays smooth, and the self-tests pass; or dropped with the reason.
 - [x] 10.3 **dropped 2026-12-25** (no code changed): the problem isn't real. Both ways a log leaves the device, Export (`exportLog`) and Report a bug (`bugReportText`) in composeApp `AppLogFiles.kt`, already pass through `redactSecrets`, which strips every URL's query string, every `sig`/`pot`/`signature` value and every IPv4 (covered by `BugReportTextTest`). Run over the 82 saved app.log copies, its query rule leaves 0 of the 45 lines with `sig=`/`pot=`. The raw files sit in app-private storage (iOS Application Support, which Files doesn't show; Android `filesDir`), so only `devicectl` or Xcode can read them. A redaction in `LogLineFormatter` would also have missed the stack trace, which Kermit's `RollingFileLogWriter.bufferLog` appends after the formatter runs. What's left is 10.9.
@@ -160,6 +161,7 @@ In `docs/ios-notes.md` (how each part works, build/test/self-test commands) and 
 
 ## Log (last 10)
 
+2026-12-25  10.2b2  iPhone: Coil cap holds at 64 MB and clears on lock (Malloc Small 104 → 70), no reloads; C target missed (104 vs ≤60, 554 MB); 10.2b3 proposed
 2026-12-25  10.2b1  Coil memory cache capped at 64 MB on iOS, cleared on memory warning and background; Player/Queue/Engine session/gapless PASS, UI 4/4; iPhone numbers in 10.2b2
 2026-12-25  10.2a  memory on the iPhone: +341 MB = Skia GPU cache +167 (248 MB, never trimmed), Coil covers +96 malloc, K/N +62; locked ~1 MB/min, no single owner; 10.2b/10.2c named
 2026-12-25  10.3  dropped: Export and bug report already redact every query string (0 of 45 signed-URL lines in 82 saved logs survive); copy-one-line gap proposed as 10.9
@@ -169,4 +171,3 @@ In `docs/ios-notes.md` (how each part works, build/test/self-test commands) and 
 2026-12-24  9.4c  by hand: drag ticks feel right (user); phase 9 done, ios-port pushed, stable-7
 2026-12-24  9.4c  seek bar ticks every 10 s of the song while dragging (user's choice after 9.4b); by-hand feel pending
 2026-12-24  9.1–9.5  polish: back handler, Spotify hint, updater rows hidden, haptics (9.4a; 9.4b by hand pending), portrait only; UI tests 4/4, host tests as before
-2026-12-24  8.9  on the iPhone (Release, fresh install): backup, restore of own and Android backups, Spotify file + link import, cancels; no Uncaught

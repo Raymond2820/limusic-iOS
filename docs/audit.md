@@ -99,6 +99,24 @@ The malloc part is decoded covers. Live at the start of the locked recording: **
 - **10.2b (iOS only, small): Coil memory cache.** An iOS `SingletonImageLoader` factory in `Startup.kt` with a fixed `MemoryCache` cap (about 64 MB, about 450 row covers at 144 KiB), cleared on `UIApplicationDidReceiveMemoryWarningNotification` and trimmed on entering the background. Expected: the malloc share (about +100 MB at C) mostly gone, and Malloc Small falls back after locking. It doesn't touch the GPU share: Skia keeps its own texture copy of each drawn cover until its budget is full.
 - **10.2c (iOS only, experiment): Skia's GPU cache.** This is the larger share (up to about 250 MB, about 170 of it added by scrolling). Compose keeps the `DirectContext` private inside `SurfaceMetalRedrawer`, so the app can only reach it through Compose internals. That breaks on Compose updates. If it can be reached cleanly: `setResourceCacheLimit` (e.g. 96 MB) plus `purgeUnlockedResources` on a memory warning and on entering the background. Otherwise drop it and leave it to JetBrains (Suggest upstream 14).
 
+#### 10.2b2 result (2026-12-25, same iPhone, Release of 14b8a59d with 10.2b1's 64 MB Coil cap)
+
+Same protocol and tools as 10.2a, but with two different long playlists (10.2a's weren't recorded), so B and C compare roughly, not exactly.
+
+| MB | Fresh (A) | Playlist 1 (B) | Playlist 2 (C) | Locked, playing (D) | 10.2a C → D |
+|---|---|---|---|---|---|
+| **Footprint** | **246** | **506** | **554** | **526** | 588 → 496 |
+| Not mapped (GPU-private) | 71 | 220 | 270 | 252 | 238 → 204 |
+| Malloc Small | 24.7 | 97.9 | 104.4 | 70.3 | 132 → 84 |
+| K/N heap (Tag 7) | 43.8 | 86.9 | 89.4 | 106.6 | 99 → 96 |
+| IOAccelerator | 25.0 | 36.7 | 25.5 | 25.5 | 36 → 32 |
+| Malloc Large | 26.4 | 7.9 | 7.9 | 7.9 | 23 → 23 |
+
+- **The cap works as built.** Malloc Small grew +6.5 MB from B to C (10.2a: +44), so it levels off once the cache is full. app.log 3 s after locking: `I/ImageMemory: background: cleared 65072 KiB of decoded covers`, so the cache was at its 64 MB cap. No cover visibly reloaded when scrolling back up.
+- **The targets weren't met:** Malloc Small at C is 104, not ≤ ~60, and the footprint is 554, only 34 MB below 588 (80–100 was the aim). The ≤ 60 target was wrong for a 64 MB cap. A full cache *is* 64 MB on top of start-up's 25, plus freed small blocks whose pages stay dirty. After the clear, Malloc Small falls 34 MB, to 70, not to 25. The freed blocks keep their pages until the system reclaims them.
+- **The GPU share is now the larger problem:** 270 MB not mapped at C, more than 10.2a's 238 (another playlist, and Skia's budget fills either way). 10.2c is where the bigger saving is.
+- **Ways to get more out of 10.2b (not yet tasks, proposed as 10.2b3):** (a) a smaller cap, 32 MB (~225 row covers, still several screens), for about 30 MB less at C, with some risk of reloads on long scroll-backs; (b) after the background clear, call `malloc_zone_pressure_relief(null, 0)` so the freed pages go back at once, which should bring D's Malloc Small near start-up. (b) is iOS-only, one call, and costs nothing while the app is in the foreground.
+
 ### 3. Keep signed URLs out of app.log (shared logger, about 10 lines) — task 10.3, dropped
 
 **Dropped 2026-12-25:** the premise below was wrong. The in-app share already redacts: Export (`exportLog`) and Report a bug (`bugReportText`) in composeApp `AppLogFiles.kt` run the log through `redactSecrets`, which strips every URL's query string, `sig`/`pot`/`signature` values and IPv4s (`BugReportTextTest`). Its query rule leaves 0 of the 45 lines with `sig=`/`pot=` in the 82 saved app.log copies. The raw files are app-private (iOS Application Support, Android `filesDir`). A formatter-only redaction would also have missed stack traces: Kermit's `RollingFileLogWriter.bufferLog` appends `throwable.stackTraceToString()` after `formatMessage`. Left over: copy-one-line on the App log screen copies the line unredacted (10.9).
