@@ -5,7 +5,7 @@ Keep it short: when a task is done, move it and its full notes to `docs/ios-hist
 
 ## Current state
 
-- Phase: 10 (audit, branch `audit`): 10.0 done (`docs/audit.md`), 10.1 done (crash hook), 10.2a–10.8 proposed. 0–5 done; 7 (audio engine, branch `audio-engine`) done (7.13 skipped); 7.15c made Advanced the default. `audio-engine` fast-forwarded into `ios-port` and pushed (2026-12-23). 6 (native look) abandoned. 8 (import, backup, restore; branch `import-backup`) designed (`docs/import-backup.md`); 8.1 pickers, 8.2 zip, 8.3 Spotify import, 8.4 backup, 8.5a restore check-and-stage, 8.5b restore apply-at-launch, 8.6 old/bad backups end to end and 8.7 Android round trip (emulator ↔ simulator) 8.8 swipe-back check and 8.9 on the iPhone (Release, by hand) done: phase 8 done and in `ios-port`. 9 (polish, branch `ios-polish`): 9.1–9.5 done (9.4b/9.4c confirmed by the user on the iPhone): phase 9 done, in `ios-port` and pushed; Release .ipa `Limusic-v9.ipa`, tag `stable-7` (53970d90).
+- Phase: 10 (audit, branch `audit`): 10.0 done (`docs/audit.md`), 10.1 done (crash hook), 10.3 dropped (exports already redact), 10.2a, 10.2b, 10.4–10.9 proposed. 0–5 done; 7 (audio engine, branch `audio-engine`) done (7.13 skipped); 7.15c made Advanced the default. `audio-engine` fast-forwarded into `ios-port` and pushed (2026-12-23). 6 (native look) abandoned. 8 (import, backup, restore; branch `import-backup`) designed (`docs/import-backup.md`); 8.1 pickers, 8.2 zip, 8.3 Spotify import, 8.4 backup, 8.5a restore check-and-stage, 8.5b restore apply-at-launch, 8.6 old/bad backups end to end and 8.7 Android round trip (emulator ↔ simulator) 8.8 swipe-back check and 8.9 on the iPhone (Release, by hand) done: phase 8 done and in `ios-port`. 9 (polish, branch `ios-polish`): 9.1–9.5 done (9.4b/9.4c confirmed by the user on the iPhone): phase 9 done, in `ios-port` and pushed; Release .ipa `Limusic-v9.ipa`, tag `stable-7` (53970d90).
 - Advanced engine: plays downloads, cache and streams (HLS/live through `StreamDeck`), with gapless, EQ/AutoEq, speed and pitch, crossfade and normalization. Chosen in Settings > Playback > Audio engine (next launch) or by `LIMUSIC_ENGINE`. Advanced is the default since 7.15c (no stored value means Advanced); Standard stays selectable, and two failed starts in a row go back to it.
 - Targets on the iPhone (Release): P1–P5 and P7–P9 met; numbers in `docs/audio-engine.md` (Measurements). P6 (start delay) on the finished engine: audit 10.0, `docs/audit.md`.
 - Not yet checked on the iPhone on Advanced: a live broadcast, wired headphones out, a call in 7.15b (one worked in 7.6b).
@@ -15,7 +15,7 @@ Keep it short: when a task is done, move it and its full notes to `docs/ios-hist
 
 ## Next up
 
-Phase 10's tasks are all proposed (`docs/audit.md`): the user picks which to do. Suggested order: 10.2a, 10.3, 10.4.
+Phase 10's tasks are all proposed (`docs/audit.md`): the user picks which to do. Suggested order: 10.2a, 10.4.
 
 ## Tasks
 
@@ -79,8 +79,9 @@ Audit 10.0 done 2026-12-25 (docs only): findings, measurements and evidence in `
   Done when: audit.md says where the extra ~400 MB lives, and 10.2b's fix is named (or 10.2b is dropped with the reason).
 - [ ] 10.2b **proposed** Memory fix from 10.2a (iOS only): e.g. an iOS Coil `SingletonImageLoader` factory with a fixed memory cap, cleared on a memory warning and on entering the background.
   Done when: the 10.2a protocol stays within ~150 MB of the fresh launch, drops after locking and stays flat (±20 MB) over an hour locked, `WalkthroughUITests` passes, and covers don't visibly reload when scrolling back.
-- [ ] 10.3 **proposed** Redact query strings of googlevideo/youtube URLs in the shared `LogLineFormatter` (core/common Logger.kt; also under Suggest upstream).
-  Done when: a common test covers the formatter, a forced offline failure on the iPhone logs host and path but no `sig=`/`pot=`, and `:common` host and iOS tests pass.
+- [x] 10.3 **dropped 2026-12-25** (no code changed): the problem isn't real. Both ways a log leaves the device, Export (`exportLog`) and Report a bug (`bugReportText`) in composeApp `AppLogFiles.kt`, already pass through `redactSecrets`, which strips every URL's query string, every `sig`/`pot`/`signature` value and every IPv4 (covered by `BugReportTextTest`). Run over the 82 saved app.log copies, its query rule leaves 0 of the 45 lines with `sig=`/`pot=`. The raw files sit in app-private storage (iOS Application Support, which Files doesn't show; Android `filesDir`), so only `devicectl` or Xcode can read them. A redaction in `LogLineFormatter` would also have missed the stack trace, which Kermit's `RollingFileLogWriter.bufferLog` appends after the formatter runs. What's left is 10.9.
+- [ ] 10.9 **proposed** (low value; take or leave) The App log screen's copy-one-line button copies the line unredacted (`AppLogScreen.kt` `copyToClipboard("App log", line.render())`): wrap it in `redactSecrets`. Shared composeApp, one line.
+  Done when: a copied stream-error line has `?[redacted]` in place of its query, and the composeApp host tests are as before.
 - [ ] 10.4 **proposed** Lock-screen artwork offline: `NowPlayingCenter.loadArtwork` reads Coil's disk cache first, then fetches (both engines).
   Done when: in Airplane mode a downloaded song shows its cover on the lock screen, and `NowPlayingSelfTest` passes.
 - [ ] 10.5 **proposed** (take or leave) Strip the Release binary: `DEPLOYMENT_POSTPROCESSING: YES` for Release in project.yml; `build-ipa.sh` keeps the dSYM next to the .ipa.
@@ -156,6 +157,7 @@ In `docs/ios-notes.md` (how each part works, build/test/self-test commands) and 
 
 ## Log (last 10)
 
+2026-12-25  10.3  dropped: Export and bug report already redact every query string (0 of 45 signed-URL lines in 82 saved logs survive); copy-one-line gap proposed as 10.9
 2026-12-25  10.1  uncaught Kotlin exceptions written to app.log/error.log with stack, app still aborts; crash self-test (coroutine, GCD block) + Player/Queue/Engine session/gapless PASS
 2026-12-25  10.0  audit (docs only): docs/audit.md; P6 737/1224 ms, launch 0.2 s, memory 244→640 MB +1 MB/min locked, no crash hook, signed URLs in logs; 10.1–10.8 proposed
 2026-12-24  sync  upstream 1.2.0 merged (block artists, hide AI music, l10n); DB still 34; iOS compile, host + iOS tests, Player/Queue/Engine session/Engine gapless/Backup self-tests PASS
@@ -165,4 +167,3 @@ In `docs/ios-notes.md` (how each part works, build/test/self-test commands) and 
 2026-12-24  8.9  on the iPhone (Release, fresh install): backup, restore of own and Android backups, Spotify file + link import, cancels; no Uncaught
 2026-12-24  8.8  swipe-back: edge swipe pops the NavHost (page → back, tab → Home, Home stays); PlatformBackHandler still no-op (search panel skipped); BackGestureUITests 2/2
 2026-12-24  8.7  Android round trip: emulator backup (seeded, signed out) restored in the simulator, iOS backup on Android; rows + typed settings match both ways; RoundTripSelfTest 1/2/3 PASS
-2026-12-24  8.6  old/bad backups: v30 fixture migrated + applied, damaged/newer refused (live files unchanged, UI test), web view keeps its own account; self-test 1/2/3 PASS
