@@ -33,13 +33,15 @@ final class PlayerSceneUITests: XCTestCase {
         app.launchEnvironment["LIMUSIC_ENGINE"] = env["LIMUSIC_ENGINE"] ?? "standard"
         app.launchEnvironment["LIMUSIC_SCENE_PROBE"] = env["LIMUSIC_SCENE_PROBE"] ?? "5"
         app.launch()
+        // `LIMUSIC_SCENE_QUERY` / `LIMUSIC_SCENE_TITLE` play another song (10.11: one with no synced lyrics).
+        let title = env["LIMUSIC_SCENE_TITLE"] ?? "Billie Jean"
         Thread.sleep(forTimeInterval: 8)
 
         app.staticTexts["Search"].firstMatch.tap()
         let field = app.textViews.firstMatch
         if field.waitForExistence(timeout: 5) {
             field.tap()
-            field.typeText("Billie Jean Michael Jackson\n")
+            field.typeText((env["LIMUSIC_SCENE_QUERY"] ?? "Billie Jean Michael Jackson") + "\n")
         }
         Thread.sleep(forTimeInterval: 6)
         dump("01-search-tree")
@@ -48,20 +50,23 @@ final class PlayerSceneUITests: XCTestCase {
         app.buttons["Songs"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 5)
         dump("01b-songs-tree")
-        app.staticTexts.matching(NSPredicate(format: "label == %@", "Billie Jean")).firstMatch.tap()
+        app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch.tap()
         Thread.sleep(forTimeInterval: 10)
         dump("02-playing-tree")
         shot("02-playing", wait: 0)
 
         // The mini player: its title opens the full player.
-        any("label BEGINSWITH %@", "Billie Jean").tap()
+        any("label BEGINSWITH %@", title).tap()
         Thread.sleep(forTimeInterval: 4)
         dump("03-player-tree")
         shot("03-player", wait: 0)
         // The lyrics button has no label: the third of the bottom row's buttons (402 x 874 pt screen).
-        app.coordinate(withNormalizedOffset: CGVector(dx: 154.0 / 402.0, dy: 805.0 / 874.0)).tap()
-        shot("04-lyrics", wait: 4)
-        dump("04-lyrics-tree")
+        // `LIMUSIC_SCENE_LYRICS=0` keeps the lyrics closed (10.11: the playing player without lyrics).
+        if env["LIMUSIC_SCENE_LYRICS"] != "0" {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 154.0 / 402.0, dy: 805.0 / 874.0)).tap()
+            shot("04-lyrics", wait: 4)
+            dump("04-lyrics-tree")
+        }
 
         // The window the probe's lines are read from (with the marquee settled).
         let hold = Double(env["LIMUSIC_SCENE_HOLD"] ?? "40") ?? 40
