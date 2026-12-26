@@ -128,6 +128,23 @@ In the simulator (iOS 27.2), a Debug build with (b) after the background clear: 
 
 The freed 144 KiB blocks never count as dirty: libmalloc marks their pages reusable at `free`. The 4000 B case keeps only pages that still hold a live block. Neither leaves anything for the call. So D's 70 MB is live memory and partly used pages. Only holding less helps: (a), now 10.2b4.
 
+#### 10.2b4b result (2026-12-26, same iPhone, Release of 93be214e with 10.2b4a's 32 MB Coil cap)
+
+Same protocol and tools as 10.2b2, other playlists again. At D the full player was open when locking, on the session's first song.
+
+| MB | Fresh (A) | Playlist 1 (B) | Playlist 2 (C) | Locked, playing, full player (D) | 10.2b2 A → C → D |
+|---|---|---|---|---|---|
+| **Footprint** | **234** | **545** | **502** | **649** | 246 → 554 → 526 |
+| Malloc Small | 23.2 | 76.2 | 73.3 | 96.9 | 24.7 → 104.4 → 70.3 |
+| K/N heap (Tag 7) | 40.6 | 109.8 | 115.8 | 131.8 | 43.8 → 89.4 → 106.6 |
+| IOSurface | 42.0 | 42.0 | 42.0 | 85.4 | not recorded |
+| IOAccelerator | 20.9 | 25.0 | 17.6 | 36.0 | 25.0 → 25.5 → 25.5 |
+| Malloc Large | 22.7 | 7.9 | 7.9 | 22.5 | 26.4 → 7.9 → 7.9 |
+
+- **Met:** Malloc Small at C is 73.3 (≤ ~75; 104 with the 64 MB cap), and no cover visibly reloaded when scrolling back up. `background: cleared 32336 KiB` after locking, so the cache was full at its cap. 32 MB is kept.
+- **Footprint at C** is 52 MB below 10.2b2's, not ~30 more: the K/N heap at C is 26 MB higher this time (other playlists), so the cap's saving is partly hidden.
+- **D can't be compared:** it rose 147 MB from C, against 10.2b2's −28. This time the full player was on screen when locking (10.2b2's notes don't say), with 15 more IOSurfaces (+43 MB), 17 more Malloc Small regions, Malloc Large +15, and BotGuard and QuickJS starting for the first song. It held at 649 two minutes later. 7.14c/7.14e3 put the full player at 485–641 MB, so this is in that range. A locked D without the full player would be needed to compare with 10.2b2.
+
 ### 3. Keep signed URLs out of app.log (shared logger, about 10 lines) — task 10.3, dropped
 
 **Dropped 2026-12-25:** the premise below was wrong. The in-app share already redacts: Export (`exportLog`) and Report a bug (`bugReportText`) in composeApp `AppLogFiles.kt` run the log through `redactSecrets`, which strips every URL's query string, `sig`/`pot`/`signature` values and IPv4s (`BugReportTextTest`). Its query rule leaves 0 of the 45 lines with `sig=`/`pot=` in the 82 saved app.log copies. The raw files are app-private (iOS Application Support, Android `filesDir`). A formatter-only redaction would also have missed stack traces: Kermit's `RollingFileLogWriter.bufferLog` appends `throwable.stackTraceToString()` after `formatMessage`. Left over: copy-one-line on the App log screen copies the line unredacted (10.9).
