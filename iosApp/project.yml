@@ -46,6 +46,12 @@ targets:
         OTHER_LDFLAGS: "$(inherited) -framework ComposeApp -lsqlite3"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+      configs:
+        # Strip the Release binary (STRIP_INSTALLED_PRODUCT only runs with post-processing on): about
+        # 123 -> 85 MB. Device crash reports then show `Limusic + offset`; read them with the dSYM that
+        # scripts/build-ipa.sh saves next to the .ipa (docs/ios-notes.md, "Reading a crash report").
+        Release:
+          DEPLOYMENT_POSTPROCESSING: YES
   # Headless UI walkthrough: taps through screens and attaches screenshots to the .xcresult.
   # xcodebuild test -project iosApp.xcodeproj -scheme iosApp -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
   #   -derivedDataPath build -resultBundlePath build/ui.xcresult

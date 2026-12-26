@@ -2,8 +2,10 @@
 # Build an unsigned Release .ipa of the iOS app for sideloading with SideStore (which re-signs it).
 #
 # Usage:  scripts/build-ipa.sh
-# Output: iosApp/build/ipa/Limusic.ipa (iosApp/build/ is gitignored). Only that file and the Payload/
-# staging folder are replaced; anything else kept in build/ipa (e.g. a renamed older .ipa) is left alone.
+# Output: iosApp/build/ipa/Limusic.ipa and Limusic.app.dSYM (iosApp/build/ is gitignored). Only those two,
+# and the Payload/ staging folder, are replaced; anything else kept in build/ipa (e.g. a renamed older .ipa)
+# is left alone. The Release binary is stripped (project.yml), so keep the dSYM with its .ipa: a crash
+# report from that build can only be read with it (docs/ios-notes.md, "Reading a crash report").
 #
 # Regenerates the Xcode project with XcodeGen, builds the iosApp scheme for generic iOS devices in
 # Release with code signing off, then zips Payload/Limusic.app into the .ipa. The Kotlin framework is
@@ -20,6 +22,7 @@ command -v xcodebuild >/dev/null || die "xcodebuild not found (install Xcode)"
 DERIVED="build"
 OUT="build/ipa"
 APP="$DERIVED/Build/Products/Release-iphoneos/Limusic.app"
+DSYM="$APP.dSYM"
 
 echo "==> xcodegen generate"
 xcodegen generate --quiet
@@ -47,15 +50,19 @@ xcodebuild \
   build -quiet
 
 [ -d "$APP" ] || die "build finished but $APP is missing"
+[ -d "$DSYM" ] || die "build finished but $DSYM is missing"
+uuid() { dwarfdump --uuid "$1" | awk '{print $2}'; }
+[ "$(uuid "$APP/Limusic")" = "$(uuid "$DSYM")" ] || die "$DSYM does not match the binary (UUIDs differ)"
 
 echo "==> packaging"
 # Delete only what this script writes: other files in $OUT (older .ipa copies) stay.
-rm -rf "$OUT/Payload" "$OUT/Limusic.ipa"
+rm -rf "$OUT/Payload" "$OUT/Limusic.ipa" "$OUT/Limusic.app.dSYM"
 mkdir -p "$OUT/Payload"
 cp -R "$APP" "$OUT/Payload/"
 # ditto keeps symlinks and permissions (frameworks need both); --norsrc leaves out macOS resource forks.
 (cd "$OUT" && ditto -c -k --norsrc --keepParent Payload Limusic.ipa)
 rm -rf "$OUT/Payload"
+cp -R "$DSYM" "$OUT/"
 
 IPA="$(cd "$OUT" && pwd)/Limusic.ipa"
-echo "==> done: $IPA ($(du -h "$IPA" | cut -f1))"
+echo "==> done: $IPA ($(du -h "$IPA" | cut -f1)), dSYM $(uuid "$DSYM") next to it"
