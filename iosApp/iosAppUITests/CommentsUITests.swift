@@ -28,9 +28,12 @@ final class CommentsUITests: XCTestCase {
         button.tap()
         shot("\(name)-1s", wait: 1)
         shot("\(name)-6s", wait: 5)
-        // A sheet closes on a tap above it; with no sheet the tap lands on the player's top bar.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.04)).tap()
-        Thread.sleep(forTimeInterval: 2)
+        // A tap above the sheet lands in the status bar and doesn't close it (10.10b): drag it down by its handle.
+        // With no sheet the drag goes from the player's top bar down over the cover.
+        let handle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.09))
+        handle.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        Thread.sleep(forTimeInterval: 3)
+        shot("\(name)-closed", wait: 0)
     }
 
     func testCommentButton() {

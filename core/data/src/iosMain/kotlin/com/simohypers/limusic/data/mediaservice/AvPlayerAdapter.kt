@@ -128,6 +128,9 @@ class AvPlayerAdapter(
     private val resolver: StreamUrlResolver,
 ) : MediaPlayerInterface {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    // Counts transitions, so one posted by setQueue is dropped when a newer one came first.
+    private var transitionSeq = 0
     private val player = AVPlayer()
     private val listeners = mutableListOf<MediaPlayerListener>()
 
@@ -251,7 +254,7 @@ class AvPlayerAdapter(
         rebuildShuffle()
         notifyTimeline()
         unload()
-        listeners.forEach { it.onMediaItemTransition(mediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
+        announce(mediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
     }
 
     override fun addMediaItem(mediaItem: GenericMediaItem) = addMediaItem(items.size, mediaItem)
@@ -272,7 +275,7 @@ class AvPlayerAdapter(
         }
         notifyTimeline()
         if (wasEmpty) {
-            listeners.forEach { it.onMediaItemTransition(mediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
+            announce(mediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
         }
     }
 
@@ -287,7 +290,7 @@ class AvPlayerAdapter(
             if (items.isEmpty()) {
                 this.index = 0
                 unload()
-                listeners.forEach { it.onMediaItemTransition(null, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
+                announce(null, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
             } else {
                 moveTo(this.index.coerceAtMost(items.lastIndex), 0, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED, force = true)
             }
@@ -334,7 +337,7 @@ class AvPlayerAdapter(
         rebuildShuffle()
         notifyTimeline()
         if (reload || items[currentIndex].mediaId != playingId) {
-            moveTo(currentIndex, startPositionMs, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED, force = true)
+            moveTo(currentIndex, startPositionMs, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED, force = true, deferAnnounce = true)
         } else {
             // The same song, maybe as a new object (queue flags changed): keep load()'s identity check true.
             loadedItem = items[currentIndex]
@@ -348,7 +351,7 @@ class AvPlayerAdapter(
         shuffleOrder = emptyList()
         unload()
         notifyTimeline()
-        listeners.forEach { it.onMediaItemTransition(null, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
+        announce(null, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
     }
 
     override fun replaceMediaItem(
@@ -535,11 +538,26 @@ class AvPlayerAdapter(
             }
     }
 
+    private fun announce(
+        item: GenericMediaItem?,
+        reason: Int,
+    ) {
+        transitionSeq++
+        listeners.forEach { it.onMediaItemTransition(item, reason) }
+    }
+
+    /**
+     * [deferAnnounce] (setQueue only): the handler publishes its queue right after `player.setQueue` returns, on this
+     * same main thread, and looks the new song up there when it hears the transition (10.10). Posting the call puts it
+     * after that, as on Android, where `CrossfadeExoPlayerAdapter.setQueue` runs in a Main launch. A transition that
+     * happens before the post runs makes it stale, and it is dropped.
+     */
     private fun moveTo(
         newIndex: Int,
         positionMs: Long,
         reason: Int,
         force: Boolean = false,
+        deferAnnounce: Boolean = false,
     ) {
         if (newIndex !in items.indices) return
         if (newIndex == index && !force && loadedItem == items[newIndex]) {
@@ -549,7 +567,13 @@ class AvPlayerAdapter(
         index = newIndex
         unload()
         pendingSeekMs = positionMs.coerceAtLeast(0)
-        listeners.forEach { it.onMediaItemTransition(items[newIndex], reason) }
+        val item = items[newIndex]
+        if (deferAnnounce) {
+            val seq = ++transitionSeq
+            scope.launch { if (seq == transitionSeq) announce(item, reason) }
+        } else {
+            announce(item, reason)
+        }
         if (playWhenReady) load()
         poll()
     }
@@ -640,7 +664,7 @@ class AvPlayerAdapter(
         if (repeatMode == PlayerConstants.REPEAT_MODE_ONE) {
             seekPlayer(0)
             if (playWhenReady) player.playImmediatelyAtRate(playbackParameters.speed)
-            listeners.forEach { it.onMediaItemTransition(currentMediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_REPEAT) }
+            announce(currentMediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
             return
         }
         val next = nextIndex(wrap = repeatMode == PlayerConstants.REPEAT_MODE_ALL)

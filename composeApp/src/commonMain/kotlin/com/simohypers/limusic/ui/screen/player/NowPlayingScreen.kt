@@ -943,6 +943,10 @@ fun NowPlayingScreenContent(
         )
     }
 
+    // No track for the song yet: drop the tap, so the sheet doesn't open by itself on a later song.
+    if (showComments && nowPlayingVideoId == null) {
+        LaunchedEffect(Unit) { showComments = false }
+    }
     if (showComments) {
         nowPlayingVideoId?.let { videoId ->
             // Only the length: the position would redo this page on every tick.

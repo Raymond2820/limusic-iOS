@@ -111,6 +111,9 @@ class EnginePlayerAdapter(
     private val streamRepository: StreamRepository? = null,
 ) : MediaPlayerInterface {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    // Counts transitions, so one posted by setQueue is dropped when a newer one came first.
+    private var transitionSeq = 0
     private val listeners = mutableListOf<MediaPlayerListener>()
     private val http =
         HttpClient(getEngine()) {
@@ -329,7 +332,7 @@ class EnginePlayerAdapter(
         queue.setAll(listOf(mediaItem), 0)
         notifyTimeline()
         unload()
-        listeners.forEach { it.onMediaItemTransition(mediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
+        announce(mediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
     }
 
     override fun addMediaItem(mediaItem: GenericMediaItem) = addMediaItem(queue.items.size, mediaItem)
@@ -341,7 +344,7 @@ class EnginePlayerAdapter(
         val wasEmpty = queue.add(index, mediaItem)
         notifyTimeline()
         if (wasEmpty) {
-            listeners.forEach { it.onMediaItemTransition(mediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
+            announce(mediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
         }
     }
 
@@ -352,7 +355,7 @@ class EnginePlayerAdapter(
         if (removingCurrent) {
             if (queue.items.isEmpty()) {
                 unload()
-                listeners.forEach { it.onMediaItemTransition(null, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
+                announce(null, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
             } else {
                 moveTo(queue.index.coerceAtMost(queue.items.lastIndex), 0, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED, force = true)
             }
@@ -381,7 +384,7 @@ class EnginePlayerAdapter(
         queue.setAll(items, currentIndex)
         notifyTimeline()
         if (reload || items[currentIndex].mediaId != playingId) {
-            moveTo(currentIndex, startPositionMs, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED, force = true)
+            moveTo(currentIndex, startPositionMs, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED, force = true, deferAnnounce = true)
         } else {
             finishFade("new queue")
             loadedItem = items[currentIndex]
@@ -393,7 +396,7 @@ class EnginePlayerAdapter(
         queue.clear()
         unload()
         notifyTimeline()
-        listeners.forEach { it.onMediaItemTransition(null, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) }
+        announce(null, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED)
     }
 
     override fun replaceMediaItem(
@@ -766,11 +769,26 @@ class EnginePlayerAdapter(
         stream.volume = volume * sleepFadeFactor
     }
 
+    private fun announce(
+        item: GenericMediaItem?,
+        reason: Int,
+    ) {
+        transitionSeq++
+        listeners.forEach { it.onMediaItemTransition(item, reason) }
+    }
+
+    /**
+     * [deferAnnounce] (setQueue only): the handler publishes its queue right after `player.setQueue` returns, on this
+     * same main thread, and looks the new song up there when it hears the transition (10.10). Posting the call puts it
+     * after that, as on Android, where `CrossfadeExoPlayerAdapter.setQueue` runs in a Main launch. A transition that
+     * happens before the post runs makes it stale, and it is dropped.
+     */
     private fun moveTo(
         newIndex: Int,
         positionMs: Long,
         reason: Int,
         force: Boolean = false,
+        deferAnnounce: Boolean = false,
     ) {
         if (newIndex !in queue.items.indices) return
         if (newIndex == queue.index && !force && loadedItem == queue.items[newIndex]) {
@@ -780,7 +798,13 @@ class EnginePlayerAdapter(
         queue.index = newIndex
         unload()
         pendingSeekMs = positionMs.coerceAtLeast(0)
-        listeners.forEach { it.onMediaItemTransition(queue.items[newIndex], reason) }
+        val item = queue.items[newIndex]
+        if (deferAnnounce) {
+            val seq = ++transitionSeq
+            scope.launch { if (seq == transitionSeq) announce(item, reason) }
+        } else {
+            announce(item, reason)
+        }
         if (playWhenReady) load()
         poll()
     }
@@ -1305,7 +1329,7 @@ class EnginePlayerAdapter(
         lastCrossfade = CrossfadeInfo(from.mediaId, nextItem.mediaId, fadeMs, plannedMs, outMs, inMs, fromLengthMs, armedAheadMs)
         queue.index = nextIndex
         load(joined = ready, crossfade = true)
-        listeners.forEach { it.onMediaItemTransition(nextItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_AUTO) }
+        announce(nextItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_AUTO)
         listeners.forEach { it.onCrossfadeStateChanged(true) }
         val steps = Crossfade.steps(fadeMs)
         fadeJob =
@@ -1395,7 +1419,7 @@ class EnginePlayerAdapter(
         lastJoin = JoinInfo(from.mediaId, nextItem.mediaId, endFrame, endMs, ready.origin)
         queue.index = nextIndex
         load(joined = ready)
-        listeners.forEach { it.onMediaItemTransition(nextItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_AUTO) }
+        announce(nextItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_AUTO)
         poll()
     }
 
@@ -1404,7 +1428,7 @@ class EnginePlayerAdapter(
         Logger.i(TAG, "ended ${loadedItem?.mediaId} at $currentPosition ms ($why)")
         if (repeatMode == PlayerConstants.REPEAT_MODE_ONE) {
             if (onStream) stream.seek(0) else deck.seek(0)
-            listeners.forEach { it.onMediaItemTransition(currentMediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_REPEAT) }
+            announce(currentMediaItem, PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
             return
         }
         val next = queue.next()
