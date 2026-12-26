@@ -4,12 +4,16 @@ import com.simohypers.limusic.domain.data.player.GenericMediaItem
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.domain.mediaservice.handler.PlayerEvent
 import com.simohypers.limusic.domain.mediaservice.player.MediaPlayerListener
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
 import com.simohypers.limusic.logger.Logger
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLSession
 import platform.Foundation.dataTaskWithURL
@@ -154,8 +158,39 @@ class NowPlayingCenter(
     private fun loadArtwork(url: String?) {
         artworkUrl = url
         artwork = null
+        if (url == null) return
+        scope.launch {
+            val cached = withContext(Dispatchers.IO) { cachedArtwork(url) }
+            if (artworkUrl != url) return@launch
+            Logger.i(TAG, "artwork from ${if (cached != null) "disk cache" else "network"}")
+            if (cached != null) showArtwork(cached) else fetchArtwork(url)
+        }
+    }
+
+    /**
+     * The cover from Coil's disk cache, by the plain URL every screen and the downloads use as key
+     * (`IosDownloadHandler.saveCover`, with its hqdefault fallback), so a download shows it offline.
+     * Null when it isn't there or can't be read; then the cover is fetched.
+     */
+    private fun cachedArtwork(url: String): UIImage? =
+        try {
+            val diskCache = SingletonImageLoader.get(PlatformContext.INSTANCE).diskCache
+            setOf(url, url.replace("maxresdefault", "hqdefault")).firstNotNullOfOrNull { key ->
+                diskCache?.openSnapshot(key)?.use { UIImage.imageWithContentsOfFile(it.data.toString()) }
+            }
+        } catch (e: Exception) {
+            Logger.w(TAG, "artwork from cache failed: ${e.message}")
+            null
+        }
+
+    private fun showArtwork(image: UIImage) {
+        artwork = MPMediaItemArtwork(boundsSize = image.size, requestHandler = { _ -> image })
+        update()
+    }
+
+    private fun fetchArtwork(url: String) {
         // App Transport Security refuses plain http, and some saved thumbnails are http.
-        val nsUrl = url?.replaceFirst("http://", "https://")?.let { NSURL.URLWithString(it) } ?: return
+        val nsUrl = NSURL.URLWithString(url.replaceFirst("http://", "https://")) ?: return
         NSURLSession.sharedSession
             .dataTaskWithURL(nsUrl) { data, _, error ->
                 val image = data?.let { UIImage.imageWithData(it) }
@@ -166,9 +201,7 @@ class NowPlayingCenter(
                     return@dataTaskWithURL
                 }
                 dispatch_async(dispatch_get_main_queue()) {
-                    if (artworkUrl != url) return@dispatch_async
-                    artwork = MPMediaItemArtwork(boundsSize = image.size, requestHandler = { _ -> image })
-                    update()
+                    if (artworkUrl == url) showArtwork(image)
                 }
             }.resume()
     }
