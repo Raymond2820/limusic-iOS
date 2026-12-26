@@ -2,7 +2,8 @@
 # Build an unsigned Release .ipa of the iOS app for sideloading with SideStore (which re-signs it).
 #
 # Usage:  scripts/build-ipa.sh
-# Output: iosApp/build/ipa/Limusic.ipa (iosApp/build/ is gitignored)
+# Output: iosApp/build/ipa/Limusic.ipa (iosApp/build/ is gitignored). Only that file and the Payload/
+# staging folder are replaced; anything else kept in build/ipa (e.g. a renamed older .ipa) is left alone.
 #
 # Regenerates the Xcode project with XcodeGen, builds the iosApp scheme for generic iOS devices in
 # Release with code signing off, then zips Payload/Limusic.app into the .ipa. The Kotlin framework is
@@ -48,7 +49,8 @@ xcodebuild \
 [ -d "$APP" ] || die "build finished but $APP is missing"
 
 echo "==> packaging"
-rm -rf "$OUT"
+# Delete only what this script writes: other files in $OUT (older .ipa copies) stay.
+rm -rf "$OUT/Payload" "$OUT/Limusic.ipa"
 mkdir -p "$OUT/Payload"
 cp -R "$APP" "$OUT/Payload/"
 # ditto keeps symlinks and permissions (frameworks need both); --norsrc leaves out macOS resource forks.
