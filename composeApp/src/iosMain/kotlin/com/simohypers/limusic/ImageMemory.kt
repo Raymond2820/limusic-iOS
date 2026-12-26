@@ -10,8 +10,8 @@ import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationDidReceiveMemoryWarningNotification
 
-/** About 450 row covers (192 × 192 × 4 bytes at 3×). */
-private const val IMAGE_MEMORY_CACHE_BYTES = 64L * 1024 * 1024
+/** About 225 row covers (192 × 192 × 4 bytes at 3×), several screens of scroll-back (10.2b4; 64 MB in 10.2b1). */
+private const val IMAGE_MEMORY_CACHE_BYTES = 32L * 1024 * 1024
 
 // Kept so the observers live as long as the app.
 private var imageMemoryObservers: List<Any> = emptyList()
