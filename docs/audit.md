@@ -204,7 +204,7 @@ Every item in PROGRESS.md Known issues, docs/ios-notes.md and the open follow-up
 | Normalization limiter attack/decay | Limitation (heard fine in 7.15b) |
 | Advanced default: live, wired, call, **P6** unchecked | P6 **stale** (measured here; note updated); the rest limitation |
 | Lock screen info lags up to 250 ms | Limitation (the poll; cost below 1.7 s/min for the whole app locked) |
-| Lock screen artwork missing offline | **Bug**: 10.4 |
+| Lock screen artwork missing offline | **Bug**: 10.4 (fixed in 10.4a, confirmed on the iPhone in Airplane mode in 10.4b) |
 | AvPlayerAdapter feature gaps; audio rows gated | Limitation (Standard is the fallback) |
 | Picked folder kept for one run; picker cell taps in XCUITest | Limitation (by design) |
 | In-app updater off on iOS | Limitation (out of scope) |
