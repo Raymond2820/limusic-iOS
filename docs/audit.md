@@ -113,9 +113,20 @@ Same protocol and tools as 10.2a, but with two different long playlists (10.2a's
 | Malloc Large | 26.4 | 7.9 | 7.9 | 7.9 | 23 → 23 |
 
 - **The cap works as built.** Malloc Small grew +6.5 MB from B to C (10.2a: +44), so it levels off once the cache is full. app.log 3 s after locking: `I/ImageMemory: background: cleared 65072 KiB of decoded covers`, so the cache was at its 64 MB cap. No cover visibly reloaded when scrolling back up.
-- **The targets weren't met:** Malloc Small at C is 104, not ≤ ~60, and the footprint is 554, only 34 MB below 588 (80–100 was the aim). The ≤ 60 target was wrong for a 64 MB cap. A full cache *is* 64 MB on top of start-up's 25, plus freed small blocks whose pages stay dirty. After the clear, Malloc Small falls 34 MB, to 70, not to 25. The freed blocks keep their pages until the system reclaims them.
+- **The targets weren't met:** Malloc Small at C is 104, not ≤ ~60, and the footprint is 554, only 34 MB below 588 (80–100 was the aim). The ≤ 60 target was wrong for a 64 MB cap. A full cache *is* 64 MB on top of start-up's 25, plus pages that freed blocks share with live ones. After the clear, Malloc Small falls 34 MB, to 70, not to 25. (Corrected by 10.2b3: "the freed blocks keep their pages until the system reclaims them" was wrong; `free` returns whole pages at once, so what stays is live memory and partly used pages.)
 - **The GPU share is now the larger problem:** 270 MB not mapped at C, more than 10.2a's 238 (another playlist, and Skia's budget fills either way). 10.2c is where the bigger saving is.
 - **Ways to get more out of 10.2b (not yet tasks, proposed as 10.2b3):** (a) a smaller cap, 32 MB (~225 row covers, still several screens), for about 30 MB less at C, with some risk of reloads on long scroll-backs; (b) after the background clear, call `malloc_zone_pressure_relief(null, 0)` so the freed pages go back at once, which should bring D's Malloc Small near start-up. (b) is iOS-only, one call, and costs nothing while the app is in the foreground.
+
+#### 10.2b3 (2026-12-25): dropped, (b) has nothing to return
+
+In the simulator (iOS 27.2), a Debug build with (b) after the background clear: `malloc_zone_pressure_relief(null, 0)` returned 0 and `phys_footprint` was 120114 KiB before and after. By lldb in the running app (C expressions; `malloc`, `memset`, `malloc_zone_free` cast to their types):
+
+| Freed by hand | Malloc Small dirty | Resident | After the call |
+|---|---|---|---|
+| 400 × 144 KiB written, every other one freed (28.8 MB freed, 28.8 live) | +28.3 MB | +57 MB | unchanged |
+| 20000 × 4000 B written, 15 of 16 freed (75 MB freed, 5 live) | +19.6 MB | +78 MB | unchanged |
+
+The freed 144 KiB blocks never count as dirty: libmalloc marks their pages reusable at `free`. The 4000 B case keeps only pages that still hold a live block. Neither leaves anything for the call. So D's 70 MB is live memory and partly used pages. Only holding less helps: (a), now 10.2b4.
 
 ### 3. Keep signed URLs out of app.log (shared logger, about 10 lines) — task 10.3, dropped
 
