@@ -55,6 +55,9 @@ internal data class LogLine(
             append(clockTime(epochMillis)).append(' ').append(level).append('/').append(tag).append(": ").append(message)
             if (detail.isNotEmpty()) append('\n').append(detail)
         }
+
+    /** What the copy-one-line button puts on the clipboard: [render], redacted like an export. */
+    fun clipboardText(): String = redactSecrets(render())
 }
 
 internal fun levelRank(level: Char): Int = "VDIWEA".indexOf(level)

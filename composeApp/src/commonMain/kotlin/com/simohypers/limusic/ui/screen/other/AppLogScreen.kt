@@ -221,7 +221,7 @@ fun AppLogScreen(
     val exportFailed = stringResource(Res.string.log_export_failed)
     val shareTitle = stringResource(Res.string.share)
     val copy = { line: LogLine ->
-        copyToClipboard("App log", line.render())
+        copyToClipboard("App log", line.clipboardText())
         showToast(copied, ToastGravity.Bottom)
     }
 

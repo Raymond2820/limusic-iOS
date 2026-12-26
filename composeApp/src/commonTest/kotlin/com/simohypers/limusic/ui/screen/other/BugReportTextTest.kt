@@ -37,6 +37,22 @@ class BugReportTextTest {
     }
 
     @Test
+    fun copiedLineIsRedacted() {
+        val line =
+            LogLine(
+                id = 1,
+                epochMillis = 0,
+                level = 'E',
+                tag = "Stream",
+                message = "GET https://rr5---sn-abc.googlevideo.com/videoplayback?pot=AbCdEf&ip=203.0.113.9&sig=xyz failed",
+                detail = "",
+            )
+        val copied = line.clipboardText()
+        assertTrue("googlevideo.com/videoplayback?[redacted] failed" in copied, copied)
+        for (leaked in listOf("AbCdEf", "203.0.113.9", "xyz")) assertFalse(leaked in copied, "$leaked survived:\n$copied")
+    }
+
+    @Test
     fun logTailKeepsTheEndOnWholeLines() {
         val log = "first line\nsecond line\nthird line\n"
         assertEquals(log, logTail(log, 100))
