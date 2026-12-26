@@ -75,6 +75,7 @@ A personal iOS port of Limusic. Android must keep building and working.
 - If the task turns out too big for one session, split it in PROGRESS.md, do the first piece, and stop.
 - Before stopping for any reason (done, stuck, or running low), update PROGRESS.md: tick the task, add a log line, and write any notes the next session needs (in `docs/ios-notes.md`). If unfinished, put exactly where you left off under "In progress".
 - Commit at the end of each task: `ios: <task id> <short description>`.
+- If a task turns out not worth doing (the problem isn't real, or the fix costs more than it gains), stop, explain why with the evidence, mark it "dropped" in PROGRESS.md, and don't change code.
 
 ## Keeping usage low
 - Don't read whole large files when a search will do. Use grep and read only the lines you need.
