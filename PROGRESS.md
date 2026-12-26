@@ -5,7 +5,7 @@ Keep it short: when a task is done, move it and its full notes to `docs/ios-hist
 
 ## Current state
 
-- Phase: 10 (audit, branch `audit`): 10.0 done (`docs/audit.md`), 10.1 done (crash hook), 10.2a done (memory: Skia GPU cache + Coil covers), 10.3 dropped (exports already redact), 10.2b1 done (Coil 64 MB cap), 10.2b2 done (on the iPhone: cap works, targets not met; 10.2b3 proposed), 10.9 done (copied log line redacted), 10.2b3 dropped (malloc already returns freed pages), 10.2c dropped (Skia context only reachable by raw memory offset), 10.4a done (lock-screen cover from Coil's disk cache), 10.2b4a done in code (Coil cap 32 MB), 10.2b4b done (on the iPhone: Malloc Small at C 73, no reloads; 32 MB kept), 10.4b done (Airplane mode on the iPhone: cover from the disk cache), 10.6 done (build-ipa.sh keeps other files in build/ipa), 10.5a done (Release stripped, 86 MB; dSYM saved by build-ipa.sh), 10.5b done (stripped Release works on the iPhone; crash frames symbolicate), 10.7a done (iOS isConnectFailure; 10.7b on the iPhone left), 10.8 proposed. 0–5 done; 7 (audio engine, branch `audio-engine`) done (7.13 skipped); 7.15c made Advanced the default. `audio-engine` fast-forwarded into `ios-port` and pushed (2026-12-23). 6 (native look) abandoned. 8 (import, backup, restore; branch `import-backup`) designed (`docs/import-backup.md`); 8.1 pickers, 8.2 zip, 8.3 Spotify import, 8.4 backup, 8.5a restore check-and-stage, 8.5b restore apply-at-launch, 8.6 old/bad backups end to end and 8.7 Android round trip (emulator ↔ simulator) 8.8 swipe-back check and 8.9 on the iPhone (Release, by hand) done: phase 8 done and in `ios-port`. 9 (polish, branch `ios-polish`): 9.1–9.5 done (9.4b/9.4c confirmed by the user on the iPhone): phase 9 done, in `ios-port` and pushed; Release .ipa `Limusic-v9.ipa`, tag `stable-7` (53970d90).
+- Phase: 10 (audit, branch `audit`): 10.0 done (`docs/audit.md`), 10.1 done (crash hook), 10.2a done (memory: Skia GPU cache + Coil covers), 10.3 dropped (exports already redact), 10.2b1 done (Coil 64 MB cap), 10.2b2 done (on the iPhone: cap works, targets not met; 10.2b3 proposed), 10.9 done (copied log line redacted), 10.2b3 dropped (malloc already returns freed pages), 10.2c dropped (Skia context only reachable by raw memory offset), 10.4a done (lock-screen cover from Coil's disk cache), 10.2b4a done in code (Coil cap 32 MB), 10.2b4b done (on the iPhone: Malloc Small at C 73, no reloads; 32 MB kept), 10.4b done (Airplane mode on the iPhone: cover from the disk cache), 10.6 done (build-ipa.sh keeps other files in build/ipa), 10.5a done (Release stripped, 86 MB; dSYM saved by build-ipa.sh), 10.5b done (stripped Release works on the iPhone; crash frames symbolicate), 10.7a done (iOS isConnectFailure), 10.7b done (on the iPhone: an offline reply toasts "failed", no retry), 10.8 and 10.10 proposed. 0–5 done; 7 (audio engine, branch `audio-engine`) done (7.13 skipped); 7.15c made Advanced the default. `audio-engine` fast-forwarded into `ios-port` and pushed (2026-12-23). 6 (native look) abandoned. 8 (import, backup, restore; branch `import-backup`) designed (`docs/import-backup.md`); 8.1 pickers, 8.2 zip, 8.3 Spotify import, 8.4 backup, 8.5a restore check-and-stage, 8.5b restore apply-at-launch, 8.6 old/bad backups end to end and 8.7 Android round trip (emulator ↔ simulator) 8.8 swipe-back check and 8.9 on the iPhone (Release, by hand) done: phase 8 done and in `ios-port`. 9 (polish, branch `ios-polish`): 9.1–9.5 done (9.4b/9.4c confirmed by the user on the iPhone): phase 9 done, in `ios-port` and pushed; Release .ipa `Limusic-v9.ipa`, tag `stable-7` (53970d90).
 - Advanced engine: plays downloads, cache and streams (HLS/live through `StreamDeck`), with gapless, EQ/AutoEq, speed and pitch, crossfade and normalization. Chosen in Settings > Playback > Audio engine (next launch) or by `LIMUSIC_ENGINE`. Advanced is the default since 7.15c (no stored value means Advanced); Standard stays selectable, and two failed starts in a row go back to it.
 - Targets on the iPhone (Release): P1–P5 and P7–P9 met; numbers in `docs/audio-engine.md` (Measurements). P6 (start delay) on the finished engine: audit 10.0, `docs/audit.md`.
 - Not yet checked on the iPhone on Advanced: a live broadcast, wired headphones out, a call in 7.15b (one worked in 7.6b).
@@ -15,7 +15,7 @@ Keep it short: when a task is done, move it and its full notes to `docs/ios-hist
 
 ## Next up
 
-10.7b (the user at the iPhone, Airplane mode: post a comment, expect the "failed" toast). Then only 10.8 (proposed): the user picks it or closes phase 10.
+Only proposed tasks are left (10.8, 10.10): the user picks one or closes phase 10.
 
 ## Tasks
 
@@ -94,9 +94,10 @@ Audit 10.0 done 2026-12-25 (docs only): findings, measurements and evidence in `
 - [x] 10.6 **done 2026-12-26**: `scripts/build-ipa.sh` deletes only `build/ipa/Payload` and `build/ipa/Limusic.ipa`, not the whole folder. A full run with `keep-me.txt` left in `iosApp/build/ipa/` kept it and wrote a new Limusic.ipa (32 MB, 133 entries). `Limusic-v9.ipa` (lost in 10.0) not rebuilt; tag `stable-7` has it. Notes in `docs/ios-history.md` (Phase 10).
 - 10.7 iOS `isConnectFailure` (low value), split 2026-12-26 (the device half needs the user at the phone):
   - [x] 10.7a **done 2026-12-26**: `Ytmusic.ios.kt` returns true when the throwable or a cause is a `DarwinHttpRequestException` in `NSURLErrorDomain` with −1009, −1003 or −1004 (the scraper's iosMain now has `ktor-client-darwin`). `IsConnectFailureIosTest` 3/3 (false for −1001, −1005, another domain). Notes in `docs/ios-history.md` (Phase 10).
-  - [ ] 10.7b On the iPhone (a build with 10.7a), Airplane mode, signed in: post a comment. Done when the toast reads "failed" (`comment_write_failed`), not "unconfirmed", and app.log shows no retry.
+  - [x] 10.7b **done 2026-12-26** (no code changed): on the iPhone (device-signed Release of a30c73ac), Airplane mode and Wi-Fi off, signed in: five reply sends each toasted `comment_write_failed` and logged one `W/Comments: reply failed: DarwinHttpRequestException`, seconds apart (no retry). Notes in `docs/ios-history.md` (Phase 10).
 - [ ] 10.8 **proposed** (experiment) Time one K/N Release link with `kotlin.native.binary.smallBinary=true` against the 2076 s of 10.0, and compare the binary size.
   Done when: both numbers are in audit.md; kept only if both are better and the self-tests pass, else dropped.
+- [ ] 10.10 **proposed** On the iPhone (10.7b), the player's comment button did nothing on several songs and opened the sheet on another; the user guesses those songs have comments turned off. Find out what the sheet does with such a video (on iOS and on Android) and whether it should say so.
 
 ### Out of scope for now
 CarPlay, home-screen widget, Cast/AirPlay, QR scanner, in-app updater. (Equalizer, crossfade and pitch: phase 7.)
@@ -162,6 +163,7 @@ In `docs/ios-notes.md` (how each part works, build/test/self-test commands) and 
 
 ## Log (last 10)
 
+2026-12-26  10.7b  iPhone, Airplane mode: offline comment reply toasts "failed", one `reply failed: DarwinHttpRequestException` per send, no retry; no code changed
 2026-12-26  10.7a  iOS isConnectFailure true for Darwin NSURLError −1009/−1003/−1004; iosTest 3/3, scraper host tests, Android debug build pass; iPhone check is 10.7b
 2026-12-26  10.5b  iPhone: stripped Release launches, Player/Queue PASS; forced crash .ips symbolicates to kfun: names via atos (UUID match); strip kept; no code changed
 2026-12-26  10.5a  Release stripped (project.yml), build-ipa.sh saves the dSYM: binary 123.3 → 86.1 MB, .ipa 33.1 → 27.9 MB; atos reads Kotlin frames; Android debug pass
@@ -171,4 +173,3 @@ In `docs/ios-notes.md` (how each part works, build/test/self-test commands) and 
 2026-12-26  10.2b4a  Coil memory cap on iOS 64 → 32 MB; Player/Queue/Engine session/gapless PASS, composeApp iOS compile, Android debug build pass; iPhone numbers in 10.2b4b
 2026-12-25  10.4a  lock-screen cover read from Coil's disk cache before fetching; NowPlaying self-test PASS (covers from disk cache), data iOS compile, host tests, Android debug build pass
 2026-12-25  10.2c  dropped: Skia DirectContext is private (file-local IR signature), app canvases are picture recorders, Release has no field names; left to JetBrains (upstream 14)
-2026-12-25  10.2b3  dropped: free already returns a freed block's pages (sim + lldb: 144 KiB and 4000 B frees), pressure relief returned 0 and moved nothing; 32 MB cap split out as 10.2b4
