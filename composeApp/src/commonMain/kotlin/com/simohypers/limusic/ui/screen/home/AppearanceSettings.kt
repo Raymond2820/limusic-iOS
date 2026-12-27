@@ -79,12 +79,14 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.materialkolor.hct.Hct
+import com.simohypers.limusic.Platform
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.expect.ui.deleteFontFile
 import com.simohypers.limusic.expect.ui.filePickerResult
 import com.simohypers.limusic.expect.ui.importFontFile
 import com.simohypers.limusic.expect.ui.isWallpaperDynamicColorSupported
 import com.simohypers.limusic.expect.ui.platformDynamicColorScheme
+import com.simohypers.limusic.getPlatform
 import com.simohypers.limusic.ui.component.SettingGroup
 import com.simohypers.limusic.ui.component.SettingItem
 import com.simohypers.limusic.ui.component.SettingSheet
@@ -830,7 +832,8 @@ private fun FontOption(
 
 /**
  * Now Playing style as three small drawings of the players, in the dark scheme they open in.
- * Immersive keeps its "Android 12+" note: its treatments are blur, which older Android doesn't draw.
+ * Immersive keeps its "Android 12+" note on Android: its treatments are blur, which older Android doesn't draw.
+ * Other platforms have no such limit, so they show no note.
  */
 @Composable
 fun PlayerStylePicker(
@@ -845,7 +848,7 @@ fun PlayerStylePicker(
             Triple(
                 DataStoreManager.NOW_PLAYING_STYLE_IMMERSIVE,
                 stringResource(Res.string.now_playing_style_immersive),
-                stringResource(Res.string.requires_android_12),
+                if (getPlatform() == Platform.Android) stringResource(Res.string.requires_android_12) else null,
             ),
         ).forEach { (id, label, note) ->
             val selected = style == id
