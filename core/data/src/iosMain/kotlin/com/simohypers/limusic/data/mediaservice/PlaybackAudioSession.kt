@@ -18,10 +18,12 @@ import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
 import platform.AVFAudio.AVAudioSessionMediaServicesWereResetNotification
 import platform.AVFAudio.AVAudioSessionModeDefault
+import platform.AVFAudio.AVAudioSessionPortDescription
 import platform.AVFAudio.AVAudioSessionRouteChangeNotification
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
 import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
+import platform.AVFAudio.currentRoute
 import platform.AVFAudio.setActive
 import platform.Foundation.NSError
 import platform.Foundation.NSNotification
@@ -111,6 +113,9 @@ internal class PlaybackAudioSession(
 
     private fun onRouteChange(note: NSNotification?) {
         val reason = note?.userInfo?.get(AVAudioSessionRouteChangeReasonKey).asULong()
+        // Port types only (Speaker, BluetoothA2DPOutput, AirPlay, ...): the names are the user's own devices'.
+        val outputs = session.currentRoute.outputs.mapNotNull { (it as? AVAudioSessionPortDescription)?.portType }
+        Logger.i(TAG, "route changed, reason $reason, output now ${outputs.joinToString()}")
         if (reason == AVAudioSessionRouteChangeReasonOldDeviceUnavailable) {
             Logger.i(TAG, "output device went away")
             onOutputLost()

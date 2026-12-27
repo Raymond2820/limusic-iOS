@@ -49,6 +49,7 @@ import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.Platform
 import com.simohypers.limusic.expect.ui.DeviceVolumeController
 import com.simohypers.limusic.expect.ui.rememberCastReceivers
+import com.simohypers.limusic.expect.ui.rememberSystemOutputPicker
 import com.simohypers.limusic.getPlatform
 import com.simohypers.limusic.ui.component.SurfaceDarkColors
 import com.simohypers.limusic.ui.component.rememberSurfaceDarkColors
@@ -71,6 +72,7 @@ import limusic.composeapp.generated.resources.audio_output_cast
 import limusic.composeapp.generated.resources.audio_output_hdmi
 import limusic.composeapp.generated.resources.audio_output_playing_here
 import limusic.composeapp.generated.resources.audio_output_system_default
+import limusic.composeapp.generated.resources.devices_this_phone
 import limusic.composeapp.generated.resources.audio_output_usb
 import limusic.composeapp.generated.resources.audio_output_wired
 import limusic.composeapp.generated.resources.devices
@@ -133,6 +135,17 @@ internal fun ImmersiveOutputSheet(
     // Linked Limusic devices, Spotify Connect style: while one plays, the phone's outputs aren't.
     val deviceLink = koinInject<DeviceLinkRepository>()
     val link by deviceLink.link.collectAsStateWithLifecycle()
+    // Where the system picks the outputs itself (iOS), its picker is the sheet, unless linked devices
+    // need a list of the app's own; then the picker is this phone's row.
+    val systemPicker = rememberSystemOutputPicker()
+    val linkedDevices = link.paired && link.devices.isNotEmpty()
+    if (systemPicker != null && !linkedDevices) {
+        LaunchedEffect(Unit) {
+            systemPicker()
+            onDismiss()
+        }
+        return
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -180,6 +193,21 @@ internal fun ImmersiveOutputSheet(
                             // Picking this phone's sound while the computer plays brings the music here.
                             if (link.controlling) deviceLink.playOn(null)
                             onSelectOutput(output)
+                            closeSheet()
+                        },
+                    )
+                }
+                if (systemPicker != null) {
+                    val playingHere = !castState.isRemote && !link.controlling
+                    OutputRow(
+                        icon = LimusicIcons.Smartphone,
+                        name = stringResource(Res.string.devices_this_phone),
+                        status = if (playingHere) stringResource(Res.string.audio_output_playing_here) else null,
+                        selected = playingHere,
+                        colors = colors,
+                        onClick = {
+                            if (link.controlling) deviceLink.playOn(null)
+                            systemPicker()
                             closeSheet()
                         },
                     )
