@@ -44,8 +44,8 @@ scripts/build-ipa.sh
 This builds an unsigned Release `iosApp/build/ipa/Limusic.ipa`, with its dSYM beside it. A cold build is slow and
 memory-hungry: if the Kotlin/Native link runs out of heap, run it again with `IPA_GRADLE_XMX=10g`.
 
-Install the `.ipa` with [SideStore](https://sidestore.io), which signs it with your own Apple ID. With a free Apple ID
-the app expires after 7 days unless SideStore refreshes it.
+Install the `.ipa` with whichever sideloading tool you use, which signs it with your own Apple ID or certificate. With
+a free Apple ID, the app expires after 7 days unless it's re-signed.
 
 For development, `cd iosApp && xcodegen generate` and open `iosApp.xcodeproj`. Notes on how the port works are in
 [`docs/ios-notes.md`](../docs/ios-notes.md), and progress is in [`PROGRESS.md`](../PROGRESS.md).
